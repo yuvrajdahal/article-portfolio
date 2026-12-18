@@ -7,48 +7,33 @@ label: "Platform"
 period: "2026 — present"
 link: "https://idurbar.com"
 linkLabel: "idurbar.com"
-description: "A multi-vertical SaaS marketplace covering real estate, jobs, salon booking, and second-hand goods — 13 microservices behind one API gateway."
-blurb: "Multi-vertical marketplace SaaS: four verticals, 13 microservices behind one Express API gateway, each with vendor, client, and admin dashboards."
+description: "A multi-vertical marketplace platform covering real estate, jobs, salon booking, and second-hand goods."
+blurb: "Multi-vertical marketplace SaaS spanning real estate, jobs, salon booking, and second-hand goods, built as a set of TypeScript services and React dashboards."
 stack:
   - "TypeScript"
-  - "Nx monorepo"
   - "Node.js"
   - "React"
-  - "PostgreSQL + PostGIS"
+  - "PostgreSQL"
   - "Redis"
   - "Kafka"
   - "Elasticsearch"
-  - "Socket.IO"
-  - "Casbin"
-  - "BullMQ"
   - "Docker"
-  - "Jenkins"
 ---
 
-iDurbar is a marketplace platform that runs four businesses at once: real estate, a job board, beauty and salon booking, and a second-hand marketplace. Each vertical has its own vendor, client, and admin dashboard, and they share a single backend.
+iDurbar is a marketplace platform that brings several businesses under one roof: real estate, a job board, beauty and salon booking, and a second-hand marketplace. Vendors, customers, and admins each get their own dashboard.
 
-## Shape of the system
+It's a company product, so this page stays at the level of what I worked on rather than how the system is put together.
 
-The whole platform lives in one **Nx monorepo** — 13+ microservices and 6+ React frontends. That's only workable because Nx understands the dependency graph, so a change to a shared library rebuilds and retests exactly what it affects and nothing else.
+## My role
 
-In front of the services sits a single **Express API gateway**. It handles request proxying, rate limiting, and per-service documentation via Swagger, so a client integrates against one host instead of thirteen.
+I architected the platform: how it splits into services, how they talk to each other, and the pipeline that builds and ships them.
 
-## Data and permissions
+## What the work looks like
 
-Every service owns its own **PostgreSQL** database. The geo-heavy verticals — real estate, salons — add **PostGIS**, because "listings near me" is the primary query in both.
+The platform is a TypeScript monorepo of backend services and React frontends. Most of the interesting problems sit in the seams between them rather than in the CRUD:
 
-**Redis** runs in several separate instances rather than one shared cache: chat pub/sub, media, and worker queues each get their own, so a spike in one doesn't evict another's data.
-
-Authorization is **Casbin** with a Sequelize adapter, enforcing multi-tenant, fine-grained permissions per user role. Policy lookups are cached in Redis with a TTL synced to the JWT lifetime, which keeps permission checks off the database on the hot path.
-
-## Live features and async work
-
-Chat and the counter/negotiation flow run over **Socket.IO** — in a marketplace, haggling is the product, and it has to feel immediate.
-
-Anything that doesn't need to block a response goes to **BullMQ** on Redis. Between services, **Kafka** carries events, so pipelines are asynchronous rather than chains of HTTP calls waiting on each other. **Elasticsearch** indexes the catalog and keeps product queries sub-second as it grows.
-
-Payments go through **Khalti**. The entire platform is Dockerized.
-
-## Shipping it
-
-The pipeline is **Jenkins**, running parallelized Docker builds across 16 services in batched stages with registry-based layer caching. Before that, building and deploying was manual work at every release. Now it isn't part of the process at all.
+- **Permissions.** Multi-tenant access control, where the same person can be a vendor in one place and a customer in another.
+- **Real-time.** Chat and price negotiation that feel immediate, because in a marketplace haggling is the product.
+- **Location.** "Near me" is the main question for listings and salons, so geospatial search is a first-class concern.
+- **Async work.** Services talk through events and background jobs instead of waiting on each other, and product search stays fast as the catalog grows.
+- **Shipping.** Builds and deploys used to be manual at every release. Now they're automated end to end.
